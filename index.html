@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="tl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cavite Torres Farm Itinerary</title>
+<style>
+:root{--bg1:#0b3d2e;--bg2:#1a5c3a;--gold:#ffd166;--red:#e63946;--card:rgba(255,255,255,.1)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:system-ui,-apple-system,sans-serif;color:#fff;background:radial-gradient(circle at top,var(--bg2),var(--bg1));padding:env(safe-area-inset-top,0px) 16px env(safe-area-inset-bottom,0px);overflow-x:hidden}
+header{text-align:center;padding:24px 0 8px}
+h1{margin:0;font-size:clamp(1.6rem,4vw,2.4rem);color:var(--gold)}
+.sub{opacity:.8;margin-top:6px}
+.controls{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:16px 0}
+button{background:var(--gold);color:#222;border:0;border-radius:999px;padding:10px 16px;font-weight:600;cursor:pointer;transition:transform .15s,background .15s}
+button:hover{transform:scale(1.05)}
+button.alt{background:rgba(255,255,255,.2);color:#fff}
+button.on{background:#06d6a0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;max-width:1000px;margin:auto;transition:transform .2s ease-out;transform-style:preserve-3d}
+.card{background:var(--card);border:1px solid rgba(255,255,255,.2);border-radius:18px;padding:18px;cursor:pointer;backdrop-filter:blur(6px);transition:transform .2s,box-shadow .2s}
+.card:hover{transform:translateY(-4px);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.card .em{font-size:2.2rem}
+.card h3{margin:8px 0 4px}
+.card p{margin:0;opacity:.85;font-size:.9rem}
+.vault{max-width:1000px;margin:32px auto;background:rgba(0,0,0,.25);border-radius:18px;padding:18px}
+.vault h2{margin:0 0 8px;color:var(--gold);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+.vitem{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.15)}
+.vitem button{background:var(--red);color:#fff;padding:6px 12px}
+.empty{opacity:.7;font-style:italic}
+.dialog-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+.dialog-bg.open{display:flex}
+.dialog{background:#fffaf0;color:#222;border-radius:20px;padding:24px;max-width:420px;width:100%;animation:pop .3s ease}
+@keyframes pop{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+.dialog .em{font-size:3rem}
+.dialog h2{margin:8px 0;color:var(--red)}
+.dialog .row{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.dialog button{background:var(--red);color:#fff}
+.dialog button.alt{background:#ddd;color:#222}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:60}
+.trail{position:fixed;pointer-events:none;font-size:20px;z-index:70;transform:translate(-50%,-50%);animation:fade .9s forwards}
+@keyframes fade{to{opacity:0;transform:translate(-50%,-80%) scale(.4)}}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🎄 Cavite Torres Farm Itinerary 🎄</h1>
+  <div class="sub">I-click ang bawat stop para sa detalye</div>
+</header>
+
+<div class="controls">
+  <button id="musicBtn" class="alt">🎵 Music: OFF</button>
+  <button id="sfxBtn" class="on">🔊 Sound: ON</button>
+  <button id="vrBtn" class="alt">🥽 VR Mode: OFF</button>
+</div>
+
+<main class="grid" id="grid"></main>
+
+<section class="vault">
+  <h2>🔐 Vault <button id="clearBtn" class="alt">🗑️ Burahin lahat</button></h2>
+  <div id="vaultList"></div>
+</section>
+
+<div class="dialog-bg" id="dialogBg">
+  <div class="dialog" id="dialog">
+    <div class="em" id="dEm"></div>
+    <h2 id="dTitle"></h2>
+    <p id="dDesc"></p>
+    <div class="row">
+      <button id="saveBtn">💾 I-save sa Vault</button>
+      <button class="alt" id="closeBtn">Isara</button>
+    </div>
+  </div>
+</div>
+
+<canvas id="fx"></canvas>
+
+<script>
+/* ===== EDITABLE ITINERARY: palitan ng tunay na detalye ===== */
+const ITINERARY = [
+  {id:'s1',em:'🚌',t:'Biyahe papuntang Naic',time:'6:00 AM – 8:00 AM',d:'Bus mula Cavite City papuntang Naic, tapos tricycle mula Naic Cross Road papunta sa resort.'},
+  {id:'s2',em:'🍳',t:'Almusal',time:'8:00 AM – 9:00 AM',d:'Mag-almusal at simulan ang tour habang maaga pa.'},
+  {id:'s3',em:'🗼',t:'Paris',time:'9:00 AM – 9:30 AM',d:'Picture-taking sa landmark ng Paris.'},
+  {id:'s4',em:'⛩️',t:'Japan',time:'9:30 AM – 10:00 AM',d:'Picture-taking sa Japan area.'},
+  {id:'s5',em:'🕌',t:'Middle East (Aladdin Villas)',time:'10:00 AM – 10:30 AM',d:'Mga villa na parang palasyo ni Princess Jasmine sa Aladdin.'},
+  {id:'s6',em:'🗿',t:'Easter Island (Moai Statues)',time:'10:30 AM – 11:00 AM',d:'Tingnan ang Moai statues ng Easter Island.'},
+  {id:'s7',em:'🔺',t:'Egypt (Pyramid at Sphinx)',time:'11:00 AM – 11:30 AM',d:'Pyramid at Sphinx ng Egypt. Puwedeng umakyat sa pader ng pyramid.'},
+  {id:'s8',em:'🌋',t:'The Philippines (Mayon Volcano)',time:'11:30 AM – 12:00 PM',d:'Maliit na Mayon Volcano na pagpupugay sa Pilipinas.'},
+  {id:'s9',em:'🍽️',t:'Tanghalian sa Amare La Cucina',time:'12:00 PM – 1:00 PM',d:'Kainan sa on-site restaurant na Amare La Cucina.'},
+  {id:'s10',em:'🏊',t:'5 Outdoor Pools',time:'1:00 PM – 2:00 PM',d:'Languyan sa limang outdoor pool ng resort.'},
+  {id:'s11',em:'🌊',t:'Indoor Pool',time:'2:00 PM – 2:30 PM',d:'Languyan sa indoor pool.'},
+  {id:'s12',em:'🛝',t:'Waterslide',time:'2:30 PM – 3:00 PM',d:'Sumakay sa waterslide.'},
+  {id:'s13',em:'🛶',t:'Kayaking',time:'3:00 PM – 4:00 PM',d:'Mag-kayak nang 30 minuto hanggang 1 oras (rental).'},
+  {id:'s14',em:'🛎️',t:'Check-in',time:'4:00 PM',d:'Check-in sa tinutuluyan. Nagsisimula ang check-in sa 4:00 PM.'},
+  {id:'s15',em:'🌅',t:'Pahinga sa Pool o Kuwarto',time:'5:00 PM – 6:00 PM',d:'Magpahinga habang papalubog ang araw.'},
+  {id:'s16',em:'🍲',t:'Hapunan',time:'6:00 PM – 8:00 PM',d:'Hapunan sa resort o sa malapit na restaurant.'},
+  {id:'s17',em:'🔥',t:'Gabi ng Kuwentuhan',time:'8:00 PM onwards',d:'Kuwentuhan, night swim, o pahinga.'},
+  {id:'s18',em:'🏠',t:'Check-out at Pag-uwi',time:'Kinabukasan, bago mag-12:00 PM',d:'Mag-check-out bago ang tanghali at umuwi nang ligtas.'}
+];
+
+/* ===== Vault (localStorage, may try/catch) ===== */
+const KEY='torresFarmVault';
+const loadVault=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return[]}};
+const saveVault=v=>{try{localStorage.setItem(KEY,JSON.stringify(v))}catch(e){}};
+let vault=loadVault();
+
+/* ===== Web Audio: tones, sfx, music ===== */
+let AC=null;
+const ctx=()=>AC||(AC=new (window.AudioContext||window.webkitAudioContext)());
+let sfxOn=true,musicOn=false,musicTimer=null,step=0;
+function tone(f,dur,type='sine',vol=.08,sweepTo){
+  const c=ctx(),o=c.createOscillator(),g=c.createGain();
+  o.type=type;o.frequency.setValueAtTime(f,c.currentTime);
+  if(sweepTo)o.frequency.exponentialRampToValueAtTime(sweepTo,c.currentTime+dur);
+  g.gain.setValueAtTime(vol,c.currentTime);
+  g.gain.exponentialRampToValueAtTime(.001,c.currentTime+dur);
+  o.connect(g).connect(c.destination);o.start();o.stop(c.currentTime+dur);
+}
+function sfx(fn){if(sfxOn)try{fn()}catch(e){}}
+const sClick=()=>sfx(()=>tone(660,.08,'triangle',.1));
+const sOpen=()=>sfx(()=>tone(440,.2,'sine',.1,880));
+const sDelete=()=>sfx(()=>tone(220,.2,'sawtooth',.06));
+const sSave=()=>sfx(()=>{tone(784,.12,'triangle',.1);setTimeout(()=>tone(1046,.18,'triangle',.1),110)});
+const sWhistle=()=>sfx(()=>tone(400,.45,'sine',.05,1600));
+function sBoom(){sfx(()=>{
+  const c=ctx(),len=c.sampleRate*.8,buf=c.createBuffer(1,len,c.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
+  const s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();
+  s.buffer=buf;f.type='lowpass';f.frequency.value=900;g.gain.value=.5;
+  s.connect(f).connect(g).connect(c.destination);s.start();
+})}
+const NOTES=[523,587,659,784,659,587,523,392,440,523];
+function toggleMusic(){
+  musicOn=!musicOn;
+  const b=document.getElementById('musicBtn');
+  b.textContent='🎵 Music: '+(musicOn?'ON':'OFF');b.classList.toggle('on',musicOn);
+  if(musicOn){ctx();musicTimer=setInterval(()=>{tone(NOTES[step%NOTES.length],.4,'triangle',.04);step++},400)}
+  else{clearInterval(musicTimer);}
+}
+
+/* ===== Fireworks canvas ===== */
+const cv=document.getElementById('fx'),cx=cv.getContext('2d');
+let parts=[],running=false;
+function resize(){cv.width=innerWidth;cv.height=innerHeight}
+resize();addEventListener('resize',resize);
+const COLORS=['#ffd166','#ef476f','#06d6a0','#118ab2','#ffffff','#ff9f1c'];
+function burst(x,y,n=40){
+  const col=COLORS[Math.floor(Math.random()*COLORS.length)];
+  for(let i=0;i<n;i++){
+    const a=Math.random()*Math.PI*2,s=Math.random()*5+1;
+    parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,c:Math.random()<.5?col:COLORS[i%COLORS.length]});
+  }
+  sBoom();
+  if(!running){running=true;requestAnimationFrame(frame)}
+}
+function frame(){
+  cx.clearRect(0,0,cv.width,cv.height);
+  parts=parts.filter(p=>p.life>0);
+  for(const p of parts){
+    p.vy+=.08;p.x+=p.vx;p.y+=p.vy;p.vx*=.98;p.life-=.018;
+    cx.globalAlpha=Math.max(p.life,0);cx.fillStyle=p.c;
+    cx.beginPath();cx.arc(p.x,p.y,2.5,0,Math.PI*2);cx.fill();
+  }
+  cx.globalAlpha=1;
+  if(parts.length)requestAnimationFrame(frame);else running=false;
+}
+
+/* ===== Itinerary grid ===== */
+const grid=document.getElementById('grid');
+ITINERARY.forEach(it=>{
+  const el=document.createElement('div');
+  el.className='card';
+  el.innerHTML=`<div class="em">${it.em}</div><h3>${it.t}</h3><p><b>⏰ ${it.time}</b></p><p>${it.d}</p>`;
+  el.onclick=e=>{e.stopPropagation();openDialog(it)};
+  grid.appendChild(el);
+});
+
+/* ===== Dialog ===== */
+const dialogBg=document.getElementById('dialogBg');
+let current=null;
+function openDialog(it){
+  current=it;
+  dEm.textContent=it.em;dTitle.textContent=it.t;dDesc.textContent='⏰ '+it.time+'\n'+it.d;
+  saveBtn.textContent=vault.some(v=>v.id===it.id)?'✅ Naka-save na':'💾 I-save sa Vault';
+  dialogBg.classList.add('open');sOpen();
+}
+function closeDialog(withFireworks){
+  dialogBg.classList.remove('open');
+  if(withFireworks){
+    const cx0=innerWidth/2,cy0=innerHeight/2;
+    burst(cx0,cy0,50);
+    setTimeout(()=>burst(cx0-120,cy0-80,30),180);
+    setTimeout(()=>burst(cx0+120,cy0-60,30),360);
+    sWhistle();
+  }
+}
+dialogBg.addEventListener('click',e=>{if(e.target===dialogBg){closeDialog(true)}});
+document.getElementById('dialog').addEventListener('click',e=>e.stopPropagation());
+closeBtn.onclick=()=>{sClick();closeDialog(false)};
+saveBtn.onclick=()=>{
+  if(!current)return;
+  if(!vault.some(v=>v.id===current.id)){
+    vault.push({id:current.id,em:current.em,t:current.t});
+    saveVault(vault);renderVault();sSave();
+    saveBtn.textContent='✅ Naka-save na';
+  }else sClick();
+};
+
+/* ===== Vault render / delete ===== */
+function renderVault(){
+  const list=document.getElementById('vaultList');
+  if(!vault.length){list.innerHTML='<div class="empty">Walang naka-save pa. I-click ang stop at i-save ito.</div>';return}
+  list.innerHTML='';
+  vault.forEach((v,i)=>{
+    const row=document.createElement('div');row.className='vitem';
+    row.innerHTML=`<span>${v.em} ${v.t}</span><button>🗑️ Burahin</button>`;
+    row.querySelector('button').onclick=()=>{
+      vault.splice(i,1);saveVault(vault);renderVault();sDelete();
+    };
+    list.appendChild(row);
+  });
+}
+clearBtn.onclick=()=>{
+  if(!vault.length){sClick();return}
+  vault=[];saveVault(vault);renderVault();sDelete();
+};
+
+/* ===== Controls ===== */
+musicBtn.onclick=()=>{sClick();toggleMusic()};
+sfxBtn.onclick=()=>{
+  sfxOn=!sfxOn;sfxBtn.textContent='🔊 Sound: '+(sfxOn?'ON':'OFF');sfxBtn.classList.toggle('on',sfxOn);
+  if(sfxOn)sClick();
+};
+let vrOn=false;
+vrBtn.onclick=()=>{
+  vrOn=!vrOn;sClick();
+  vrBtn.textContent='🥽 VR Mode: '+(vrOn?'ON':'OFF');vrBtn.classList.toggle('on',vrOn);
+  if(!vrOn)grid.style.transform='';
+};
+/* VR mode: 3D tilt ng grid na sumusunod sa mouse (headset-style na epekto sa browser) */
+addEventListener('mousemove',e=>{
+  if(vrOn){
+    const x=(e.clientX/innerWidth-.5),y=(e.clientY/innerHeight-.5);
+    grid.style.transform=`perspective(900px) rotateX(${-y*12}deg) rotateY(${x*14}deg)`;
+  }
+});
+
+/* ===== Christmas emoji trail + click fireworks ===== */
+const XMAS=['🎄','🎅','🎁','⭐','❄️','🔔','🦌'];
+let lastT=0;
+addEventListener('mousemove',e=>{
+  const now=performance.now();if(now-lastT<70)return;lastT=now;
+  const s=document.createElement('span');
+  s.className='trail';s.textContent=XMAS[Math.floor(Math.random()*XMAS.length)];
+  s.style.left=e.clientX+'px';s.style.top=e.clientY+'px';
+  document.body.appendChild(s);setTimeout(()=>s.remove(),900);
+});
+addEventListener('click',e=>{
+  if(dialogBg.classList.contains('open'))return;
+  if(e.target.closest('button,.card'))return;
+  burst(e.clientX,e.clientY,25);
+});
+
+renderVault();
+</script>
+</body>
+</html>
